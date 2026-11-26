@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Precios · Compras GOA</title>
+<meta name="theme-color" content="#0b1f3a">
+<link rel="manifest" href="manifest.json">
+<style>
+  :root{
+    --navy:#0b1f3a; --navy2:#102a4c; --card:#132f55; --line:#1e4272;
+    --txt:#e8eef7; --muted:#8fa6c4; --yellow:#ffd54a; --green:#2ecc71; --red:#e74c3c;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+       background:var(--navy);color:var(--txt);padding-bottom:90px}
+  header{position:sticky;top:0;z-index:20;background:var(--navy);border-bottom:1px solid var(--line);
+         padding:10px 14px;display:flex;align-items:center;gap:10px}
+  header h1{font-size:15px;margin:0;font-weight:800;letter-spacing:.4px}
+  header .st{font-size:11px;color:var(--muted);margin-left:auto;display:flex;align-items:center;gap:6px}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+  .dot.ok{background:var(--green)} .dot.err{background:var(--red)}
+  .wrap{padding:12px 14px;max-width:760px;margin:0 auto}
+  .setup{max-width:420px;margin:12vh auto;padding:0 20px;text-align:center}
+  .setup h2{font-size:20px;margin:0 0 8px}
+  .setup p{color:var(--muted);font-size:13px;line-height:1.5;margin:0 0 18px}
+  input,select,textarea{width:100%;background:var(--card);border:1px solid var(--line);color:var(--txt);
+        border-radius:10px;padding:13px;font-size:15px;font-family:inherit;outline:none}
+  input:focus{border-color:var(--yellow)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;
+       background:var(--yellow);color:#14213a;border:0;border-radius:10px;padding:13px;
+       font-size:15px;font-weight:800;font-family:inherit;cursor:pointer}
+  .btn:active{transform:scale(.99)}
+  .btn.ghost{background:transparent;color:var(--txt);border:1px solid var(--line)}
+  .btn.sm{padding:9px 14px;font-size:13px;width:auto}
+  .searchbox{position:relative;margin-bottom:10px}
+  .searchbox input{padding-left:40px}
+  .searchbox .ic{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:15px}
+  .tabs{display:flex;gap:8px;margin:0 0 12px}
+  .tabs button{flex:1;background:var(--card);border:1px solid var(--line);color:var(--muted);
+       border-radius:10px;padding:10px;font-size:13px;font-weight:700;font-family:inherit}
+  .tabs button.on{background:var(--yellow);color:#14213a;border-color:var(--yellow)}
+  .prod{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);
+        border-radius:12px;padding:12px;margin-bottom:8px}
+  .prod .info{flex:1;min-width:0}
+  .prod .n{font-size:14px;font-weight:700;line-height:1.25;overflow:hidden;text-overflow:ellipsis;
+           display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .prod .c{font-size:11px;color:var(--muted);margin-top:3px}
+  .prod .p{font-size:16px;font-weight:800;color:var(--yellow);white-space:nowrap}
+  .prod button{background:transparent;border:1px solid var(--line);color:var(--txt);
+        border-radius:9px;padding:9px 11px;font-size:18px;line-height:1;cursor:pointer}
+  .prod button:active{background:var(--line)}
+  .empty{text-align:center;color:var(--muted);font-size:13px;padding:40px 10px;line-height:1.6}
+  .ped{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;
+       margin-bottom:8px;display:flex;gap:10px;align-items:center}
+  .ped .info{flex:1;min-width:0}
+  .ped b{font-size:13px;display:block;line-height:1.3}
+  .ped small{color:var(--muted);font-size:11px}
+  .ped .x{background:transparent;border:1px solid var(--line);color:var(--muted);
+          border-radius:8px;padding:8px 10px;font-size:13px;cursor:pointer}
+  /* hoja de opciones */
+  .sheet-bg{position:fixed;inset:0;background:#000a;z-index:50;display:none;align-items:flex-end}
+  .sheet-bg.on{display:flex}
+  .sheet{background:var(--navy2);width:100%;border-radius:18px 18px 0 0;padding:18px 16px 26px;
+         max-height:80vh;overflow:auto;border-top:1px solid var(--line)}
+  .sheet h3{margin:0 0 4px;font-size:16px}
+  .sheet .sub{color:var(--muted);font-size:12px;margin-bottom:14px}
+  .opt{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);
+       color:var(--txt);border-radius:11px;padding:14px;margin-bottom:8px;font-size:14px;
+       font-family:inherit;cursor:pointer}
+  .opt.on{border-color:var(--yellow);background:#243d5f}
+  .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;background:#1c3556;
+         color:var(--txt);border:1px solid var(--line);border-radius:12px;padding:12px 16px;
+         font-size:13px;z-index:80;max-width:92vw;text-align:center;box-shadow:0 8px 24px #0008;
+         opacity:0;transition:opacity .18s,transform .18s;pointer-events:none}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(-6px)}
+  .nota{font-size:11px;color:var(--muted);line-height:1.5;margin-top:10px}
+  .pin{display:flex;gap:8px;margin-top:8px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🏷️ Precios</h1>
+  <div class="st"><span class="dot" id="stDot"></span><span id="stTxt">sin conectar</span></div>
+</header>
+
+<!-- Configuracion inicial -->
+<div id="setup" class="setup" style="display:none">
+  <h2>Conectar con GOA Business</h2>
+  <p>Escribe el <b>código de tu negocio</b> (el mismo que usa GOA Business en la computadora).
+     Desde aquí pedirás precios y en la PC saldrán en la cola de impresión.</p>
+  <input id="inpCodigo" placeholder="Código del negocio" autocapitalize="characters" autocomplete="off">
+  <div class="pin"><input id="inpNombre" placeholder="Tu nombre (para avisar quién pidió)" autocomplete="off"></div>
+  <div style="height:12px"></div>
+  <button class="btn" id="btnConectar">Conectar</button>
+  <p class="nota">Necesita internet la primera vez. Los pedidos que hagas sin señal se guardan
+     y se envían solos al volver la conexión.</p>
+</div>
+
+<!-- App -->
+<div id="app" style="display:none">
+  <div class="wrap">
+    <div class="tabs">
+      <button id="tabPedir" class="on">➕ Pedir precio</button>
+      <button id="tabCola">🖨️ Pedidos <span id="nCola"></span></button>
+    </div>
+
+    <div id="vistaPedir">
+      <div class="searchbox">
+        <span class="ic">🔍</span>
+        <input id="q" placeholder="Buscar producto por nombre o categoría" autocomplete="off">
+      </div>
+      <div id="listaProd"></div>
+    </div>
+
+    <div id="vistaCola" style="display:none">
+      <div id="listaCola"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Hoja de presentaciones -->
+<div class="sheet-bg" id="sheetBg">
+  <div class="sheet">
+    <h3 id="shNombre"></h3>
+    <div class="sub" id="shSub"></div>
+    <div id="shOps"></div>
+    <button class="btn ghost" id="shCancelar" style="margin-top:6px">Cancelar</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" crossorigin="anonymous"></script>
+
+<script>
+/* ===================================================================
+   Precios · Compras GOA
+   Conecta la app del equipo con el negocio de GOA Business:
+   - Lee el catálogo real:  negocios/{codigo}/productos
+   - Deja pedidos en la cola: negocios/{codigo}/habladores_pendientes
+   La PC de GOA Business ya escucha esa cola y muestra "Imprimir pendientes".
+   =================================================================== */
+
+var CFG = {
+  apiKey: "AIzaSyDeWewWGToWWBaFbIhHq9zQCPjVAD37E5s",
+  authDomain: "goa-business-a308f.firebaseapp.com",
+  projectId: "goa-business-a308f",
+  storageBucket: "goa-business-a308f.firebasestorage.app",
+  messagingSenderId: "732285068345",
+  appId: "1:732285068345:web:ae1f23baed5d8cf7f819e8"
+};
+
+/* ---------- utilidades idénticas a GOA Business (firma de sincronización) ---------- */
+function nbLimpio(o){ return JSON.parse(JSON.stringify(o, function(k,v){ return (typeof v==='number' && !isFinite(v)) ? null : v; })); }
+function nbEstable(o){
+  if(Array.isArray(o)) return '['+o.map(nbEstable).join(',')+']';
+  if(o && typeof o==='object') return '{'+Object.keys(o).sort().map(function(k){ return JSON.stringify(k)+':'+nbEstable(o[k]); }).join(',')+'}';
+  return JSON.stringify(o===undefined?null:o);
+}
+function nbSinMarca(o){ var c=Object.assign({},o); delete c.updatedAt; delete c.updatedBy; delete c.syncH; return c; }
+function nbHash(o){ return nbEstable(nbLimpio(nbSinMarca(o))); }
+function nbFnv(t){ var h=2166136261; for(var i=0;i<t.length;i++){ h^=t.charCodeAt(i); h=Math.imul(h,16777619); } return (h>>>0).toString(36); }
+function nbFirma(o){ return nbFnv(nbHash(o)); }
+function marcar(o){ o.updatedAt=Date.now(); o.updatedBy=dev(); o.syncH=nbFirma(o); return o; }
+function dev(){
+  var id = localStorage.getItem('goa_dispositivo');
+  if(!id){
+    var A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r=new Uint8Array(8);
+    (window.crypto||{getRandomValues:function(a){return a.map(function(){return Math.random()*256|0;});}}).getRandomValues(r);
+    id = Array.prototype.map.call(r,function(b){ return A[b % A.length]; }).join('');
+    localStorage.setItem('goa_dispositivo', id);
+  }
+  return id;
+}
+function nbId(pre){ return pre+Date.now().toString(36)+'-'+dev().slice(0,4)+Math.floor(Math.random()*46656).toString(36); }
+function fmt(n){ return '$'+(+n||0).toFixed(2); }
+
+/* ---------- estado ---------- */
+var code = localStorage.getItem('goa_negocio') || '';
+var quien = localStorage.getItem('goa_empleado') || '';
+var db = null, conectado = false;
+var productos = [], pedidos = [], filtro = '', vista = 'pedir';
+var COLA_LOCAL = 'goa_hab_cola_local';
+
+/* ---------- interfaz ---------- */
+function $(id){ return document.getElementById(id); }
+var _tT=null;
+function toast(m){
+  var el=$('toast'); el.textContent=m; el.classList.add('on');
+  clearTimeout(_tT); _tT=setTimeout(function(){ el.classList.remove('on'); }, 3200);
+}
+function estado(txt, clase){
+  $('stTxt').textContent = txt;
+  $('stDot').className = 'dot'+(clase?(' '+clase):'');
+}
+function pintarTab(){
+  $('tabPedir').className = vista==='pedir' ? 'on' : '';
+  $('tabCola').className  = vista==='cola'  ? 'on' : '';
+  $('vistaPedir').style.display = vista==='pedir' ? '' : 'none';
+  $('vistaCola').style.display  = vista==='cola'  ? '' : 'none';
+  $('nCola').textContent = pedidos.length ? '('+pedidos.length+')' : '';
+}
+
+function pintarProductos(){
+  var q = filtro.trim().toLowerCase();
+  var lista = productos.filter(function(p){
+    if(!q) return true;
+    return (p.nombre||'').toLowerCase().indexOf(q)>=0 || (p.categoria||'').toLowerCase().indexOf(q)>=0;
+  });
+  lista.sort(function(a,b){ return String(a.nombre||'').localeCompare(String(b.nombre||''),'es'); });
+
+  var el = $('listaProd');
+  if(!lista.length){
+    el.innerHTML = '<div class="empty">'+(productos.length
+      ? 'Ningún producto coincide con “'+escapeHtml(filtro)+'”.'
+      : 'Todavía no llegó el catálogo.<br>Revisa que el código del negocio sea el correcto.')+'</div>';
+    return;
+  }
+  el.innerHTML = lista.slice(0,300).map(function(p){
+    var pre = (+p.precio>0) ? fmt(p.precio) : '—';
+    var cat = [p.categoria||'', p.unidad?('unidad: '+p.unidad):''].filter(Boolean).join(' · ');
+    return '<div class="prod"><div class="info"><div class="n">'+escapeHtml(p.nombre||'(sin nombre)')+'</div>'
+      + (cat?'<div class="c">'+escapeHtml(cat)+'</div>':'')
+      + '</div><div class="p">'+pre+'</div>'
+      + '<button type="button" data-id="'+escapeHtml(p.id)+'" title="Pedir hablador">🏷️</button></div>';
+  }).join('');
+  Array.prototype.forEach.call(el.querySelectorAll('button[data-id]'), function(b){
+    b.onclick = function(){ abrirHoja(b.getAttribute('data-id')); };
+  });
+}
+
+function pintarCola(){
+  var el = $('listaCola');
+  pintarTab();
+  if(!pedidos.length){
+    el.innerHTML = '<div class="empty">No hay precios pedidos.<br>Los que pidas aquí aparecen en la cola de la computadora.</div>';
+    return;
+  }
+  pedidos.sort(function(a,b){ return String(a.fecha||'')<String(b.fecha||'') ? 1 : -1; });
+  el.innerHTML = pedidos.map(function(x){
+    var propio = x.equipo===dev();
+    return '<div class="ped"><div class="info"><b>'+escapeHtml(x.nombre||'')+'</b>'
+      + '<small>'+escapeHtml(x.vNombre||'')+(x.pedidoPor?(' · '+escapeHtml(x.pedidoPor)):'')
+      + '</small></div>'
+      + (propio?'<button class="x" data-quitar="'+escapeHtml(x.id)+'">Quitar</button>':'')
+      + '</div>';
+  }).join('');
+  Array.prototype.forEach.call(el.querySelectorAll('[data-quitar]'), function(b){
+    b.onclick = function(){ quitar(b.getAttribute('data-quitar')); };
+  });
+}
+
+function escapeHtml(s){
+  return String(s==null?'':s).replace(/[&<>"']/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+
+/* ---------- presentaciones (igual que GOA Business) ---------- */
+function opciones(p){
+  var ops = [{v:'base', t:'Precio normal'+(p.unidad?(' ('+p.unidad+')'):'')+' — '+fmt(p.precio)}];
+  (p.presentaciones||[]).forEach(function(pr,i){
+    if(+pr.precio>0) ops.push({v:'p'+i, t:(pr.nombre||'Presentación')+' — '+fmt(pr.precio)});
+  });
+  if(+p.precioMayor>0) ops.push({v:'m', t:'Precio al mayor — '+fmt(p.precioMayor)});
+  if(ops.length>1) ops.push({v:'all', t:'Todas las presentaciones (un hablador por cada una)'});
+  return ops;
+}
+function nombreV(p,v){
+  if(!v || v==='base') return 'Precio normal'+(p.unidad?(' ('+p.unidad+')'):'');
+  if(v==='all') return 'Todas las presentaciones';
+  if(v==='m') return 'Al mayor';
+  var pr=(p.presentaciones||[])[parseInt(v.slice(1),10)];
+  return pr ? (pr.nombre||'Presentación') : 'Precio normal';
+}
+
+var hojaProd = null;
+function abrirHoja(id){
+  var p = productos.find(function(x){ return x.id===id; });
+  if(!p) return;
+  hojaProd = p;
+  $('shNombre').textContent = p.nombre || '';
+  $('shSub').textContent = '¿Qué precio falta en el anaquel?';
+  var ops = opciones(p);
+  $('shOps').innerHTML = ops.map(function(o){
+    return '<button type="button" class="opt" data-v="'+escapeHtml(o.v)+'">'+escapeHtml(o.t)+'</button>';
+  }).join('');
+  Array.prototype.forEach.call($('shOps').querySelectorAll('.opt'), function(b){
+    b.onclick = function(){ cerrarHoja(); pedir(p, b.getAttribute('data-v')); };
+  });
+  $('sheetBg').classList.add('on');
+}
+function cerrarHoja(){ $('sheetBg').classList.remove('on'); hojaProd = null; }
+
+/* ---------- pedidos ---------- */
+function pedir(p, v){
+  if(pedidos.some(function(x){ return x.productoId===p.id && (x.v===v || x.v==='all' || v==='all'); })){
+    toast('Ese precio ya estaba pedido. La PC lo tiene en la cola.');
+    return;
+  }
+  var item = {
+    id: nbId('h'),
+    productoId: p.id,
+    nombre: p.nombre || '',
+    v: v || 'base',
+    vNombre: nombreV(p, v || 'base'),
+    pedidoPor: quien || 'Equipo',
+    equipo: dev(),
+    fecha: new Date().toISOString()
+  };
+  marcar(item);
+  guardarColaLocal(item);
+  enviar(item);
+  toast('🏷️ Pedido enviado: ' + (p.nombre||'') + (v && v!=='base' ? ' · '+nombreV(p,v) : ''));
+  vista = 'cola'; pintarTab(); pintarCola();
+}
+
+function guardarColaLocal(item){
+  try{
+    var c = JSON.parse(localStorage.getItem(COLA_LOCAL)||'[]') || [];
+    if(!c.some(function(x){ return x.id===item.id; })) c.push(item);
+    localStorage.setItem(COLA_LOCAL, JSON.stringify(c));
+  }catch(_){ }
+}
+function quitarDeColaLocal(id){
+  try{
+    var c = JSON.parse(localStorage.getItem(COLA_LOCAL)||'[]') || [];
+    localStorage.setItem(COLA_LOCAL, JSON.stringify(c.filter(function(x){ return x.id!==id; })));
+  }catch(_){ }
+}
+
+function enviar(item){
+  if(!conectado || !db){
+    estado('sin señal · guardado', 'err');
+    return;
+  }
+  db.collection('negocios/'+code+'/habladores_pendientes').doc(item.id)
+    .set(nbLimpio(item))
+    .then(function(){ quitarDeColaLocal(item.id); })
+    .catch(function(e){
+      estado('no envió · reintentando', 'err');
+      var m = (e && e.code)==='permission-denied'
+        ? 'La nube no dio permiso. Revisa el código del negocio.'
+        : 'No se pudo enviar. Queda guardado y se reintenta.';
+      toast(m);
+    });
+}
+
+function reenviarPendientes(){
+  try{
+    var c = JSON.parse(localStorage.getItem(COLA_LOCAL)||'[]') || [];
+    c.forEach(enviar);
+  }catch(_){ }
+}
+
+function quitar(id){
+  var it = pedidos.find(function(x){ return x.id===id; });
+  if(!it) return;
+  pedidos = pedidos.filter(function(x){ return x.id!==id; });
+  pintarCola();
+  quitarDeColaLocal(id);
+  if(conectado && db){
+    db.collection('negocios/'+code+'/habladores_pendientes').doc(id).delete().catch(function(){
+      toast('No se pudo quitar de la nube; se reintenta al reconectar.');
+    });
+  }
+}
+
+/* ---------- conexión ---------- */
+function conectar(){
+  if(typeof firebase==='undefined'){
+    estado('sin SDK', 'err');
+    toast('No cargó el conector de la nube. Abre la página con internet una vez.');
+    return;
+  }
+  try{
+    if(!firebase.apps.length) firebase.initializeApp(CFG);
+    db = firebase.firestore();
+    try{ db.settings({ experimentalForceLongPolling:true }); }catch(_){ }
+    try{ db.enablePersistence({ synchronizeTabs:true }).catch(function(){}); }catch(_){ }
+    var auth = firebase.auth();
+    auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(function(){})
+      .then(function(){ return auth.signInAnonymously(); })
+      .catch(function(e){ estado('login: '+((e&&e.message)||e), 'err'); });
+
+    auth.onAuthStateChanged(function(u){
+      if(!u) return;
+      conectado = true;
+      estado('conectado', 'ok');
+      escuchar();
+      reenviarPendientes();
+    });
+  }catch(e){
+    estado('error de conexión', 'err');
+    toast('No se pudo conectar: '+((e&&e.message)||e));
+  }
+}
+
+var _unsubs = [];
+function escuchar(){
+  _unsubs.forEach(function(u){ try{ u(); }catch(_){ } });
+  _unsubs = [];
+
+  _unsubs.push(db.collection('negocios/'+code+'/productos')
+    .onSnapshot(function(qs){
+      productos = [];
+      qs.forEach(function(doc){
+        var d = doc.data() || {}; d.id = d.id || doc.id;
+        productos.push(d);
+      });
+      estado('conectado', 'ok');
+      pintarProductos();
+    }, function(e){
+      estado((e && e.code)==='permission-denied' ? 'sin permiso' : 'sin conexión', 'err');
+    }));
+
+  _unsubs.push(db.collection('negocios/'+code+'/habladores_pendientes')
+    .onSnapshot(function(qs){
+      pedidos = [];
+      qs.forEach(function(doc){
+        var d = doc.data() || {}; d.id = d.id || doc.id;
+        pedidos.push(d);
+      });
+      pintarCola(); pintarTab();
+    }, function(){ /* la cola se reintenta sola */ }));
+}
+
+/* ---------- arranque ---------- */
+function arrancar(){
+  if(!code){
+    $('setup').style.display = 'block';
+    $('app').style.display = 'none';
+    return;
+  }
+  $('setup').style.display = 'none';
+  $('app').style.display = 'block';
+  estado('conectando…', '');
+  pintarTab();
+  pintarProductos();
+  pintarCola();
+  conectar();
+}
+
+$('btnConectar').onclick = function(){
+  var c = ($('inpCodigo').value||'').trim().replace(/\s+/g,'');
+  var n = ($('inpNombre').value||'').trim();
+  if(!c){ toast('Escribe el código del negocio.'); return; }
+  localStorage.setItem('goa_negocio', c);
+  if(n) localStorage.setItem('goa_empleado', n);
+  code = c; quien = n || quien || '';
+  arrancar();
+};
+$('shCancelar').onclick = cerrarHoja;
+$('sheetBg').onclick = function(e){ if(e.target===$('sheetBg')) cerrarHoja(); };
+$('q').oninput = function(e){ filtro = e.target.value; pintarProductos(); };
+$('tabPedir').onclick = function(){ vista='pedir'; pintarTab(); };
+$('tabCola').onclick  = function(){ vista='cola';  pintarTab(); pintarCola(); };
+
+window.addEventListener('online', function(){ if(db){ estado('reconectando…',''); reenviarPendientes(); } });
+window.addEventListener('offline', function(){ estado('sin señal','err'); });
+
+if('serviceWorker' in navigator) window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+
+arrancar();
+</script>
+</body>
+</html>
