@@ -220,6 +220,7 @@ header{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;pa
 .abar .s{flex:1;line-height:1.35}
 .abar button{border:0;border-radius:10px;padding:8px 10px;font-size:13px;font-weight:700;cursor:pointer}
 .abar .bk{background:var(--gold);color:var(--navy)}.abar .x{background:rgba(255,255,255,.15);color:#fff}
+.b-wa{background:#25D366;color:#fff}.b-xls{background:#1D6F42;color:#fff}
 </style>
 <style id="goa-sw-css">
 .goa-sw{display:flex;gap:6px;padding:calc(6px + env(safe-area-inset-top)) 8px 6px;background:#071428;position:relative;z-index:4}
@@ -330,6 +331,8 @@ header{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;pa
     <div class="sec">Enviar y guardar</div>
     <label class="fld">Mi WhatsApp (para que el proveedor te responda)<input id="myTel" inputmode="tel" placeholder="Ej: 0416…" autocomplete="off"></label>
     <div class="acts">
+      <button class="btn b-wa" id="oWa">💬 Enviar pedido por WhatsApp</button>
+      <button class="btn b-xls" id="oXls">📗 Descargar pedido en Excel</button>
       <button class="btn b-file" id="oFile">📤 Enviar pedido como archivo para marcar</button>
       <button class="btn b-gu" id="oSave">💾 Guardar pedido en el historial</button>
       <button class="btn b-ok2" id="oConf">✅ Confirmar compra</button>
@@ -929,6 +932,50 @@ $('oFile').onclick=()=>{
   const html=CK_TPL.replace('__LOGO__',DEFAULT_LOGO).replace('__DATA__',JSON.stringify(d).replace(/</g,'\\u003c'));
   shareFile(html,'Pedido_'+PROV.replace(/\s+/g,'_')+'_'+d.fecha.replace(/\D/g,'-')+'.html','Pedido GOA Business: abre el archivo, marca lo que hay y lo que no, y respóndeme por WhatsApp.');
 };
+
+// ================= EXCEL (.xlsx sin librerías) =================
+const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC_T[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+function zipStore(files){const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+  const w16=(v,n)=>{v.push(n&255,(n>>>8)&255)},w32=(v,n)=>{v.push(n&255,(n>>>8)&255,(n>>>16)&255,(n>>>24)&255)};
+  for(const [name,txt] of files){const nb=enc.encode(name),data=enc.encode(txt),crc=crc32(data),h=[];
+    w32(h,0x04034b50);w16(h,20);w16(h,0x0800);w16(h,0);w16(h,0);w16(h,0x21);w32(h,crc);w32(h,data.length);w32(h,data.length);w16(h,nb.length);w16(h,0);
+    const c=[];w32(c,0x02014b50);w16(c,20);w16(c,20);w16(c,0x0800);w16(c,0);w16(c,0);w16(c,0x21);w32(c,crc);w32(c,data.length);w32(c,data.length);w16(c,nb.length);w16(c,0);w16(c,0);w16(c,0);w16(c,0);w32(c,0);w32(c,off);
+    parts.push(new Uint8Array(h),nb,data);cen.push(new Uint8Array(c),nb);off+=h.length+nb.length+data.length}
+  const cl=cen.reduce((s,x)=>s+x.length,0),e=[];w32(e,0x06054b50);w16(e,0);w16(e,0);w16(e,files.length);w16(e,files.length);w32(e,cl);w32(e,off);w16(e,0);
+  return new Blob([...parts,...cen,new Uint8Array(e)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+function xlsxBlob(rows,widths){// rows: arrays de celdas {v,s}; s: 0 normal,1 negrita,2 dinero,3 dinero negrita,4 kg,5 kg negrita,6 título
+  const x=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const col=i=>String.fromCharCode(65+i);
+  const sd=rows.map((r,ri)=>'<row r="'+(ri+1)+'">'+r.map((c,ci)=>{if(c==null||c.v==null||c.v==='')return '';const ref=col(ci)+(ri+1),s=c.s?' s="'+c.s+'"':'';
+    return typeof c.v==='number'?'<c r="'+ref+'"'+s+'><v>'+c.v+'</v></c>':'<c r="'+ref+'"'+s+' t="inlineStr"><is><t>'+x(c.v)+'</t></is></c>'}).join('')+'</row>').join('');
+  const cols='<cols>'+widths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols>';
+  const NS='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"',R='xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  return zipStore([
+   ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+   ['_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+   ['xl/workbook.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook '+NS+' '+R+'><sheets><sheet name="Pedido" sheetId="1" r:id="rId1"/></sheets></workbook>'],
+   ['xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+   ['xl/styles.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet '+NS+'><numFmts count="2"><numFmt numFmtId="164" formatCode="&quot;$&quot;#,##0.00"/><numFmt numFmtId="165" formatCode="#,##0.0#"/></numFmts><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFE8A3"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="7"><xf/><xf fontId="1" fillId="2" applyFont="1" applyFill="1"/><xf numFmtId="164" applyNumberFormat="1"/><xf numFmtId="164" fontId="1" fillId="2" applyNumberFormat="1" applyFont="1" applyFill="1"/><xf numFmtId="165" applyNumberFormat="1"/><xf numFmtId="165" fontId="1" fillId="2" applyNumberFormat="1" applyFont="1" applyFill="1"/><xf fontId="2" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'],
+   ['xl/worksheets/sheet1.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet '+NS+'>'+cols+'<sheetData>'+sd+'</sheetData></worksheet>']])}
+$('oXls').onclick=async()=>{
+  const items=curItems();if(!items.length){toast('El pedido está vacío');return}
+  const fecha=new Date().toLocaleDateString('es-VE');
+  const area=id=>(state.products.find(p=>p.id===id)||{}).area||'';
+  const rows=[[{v:'GOA Business — Pedido '+PROV,s:6}],[{v:'Fecha: '+fecha+(state.prov?' · Proveedor: '+state.prov:'')}],[],
+    ['Producto','Área','Cantidad (bultos)','Precio por bulto','Subtotal','Kg por bulto','Kg total'].map(v=>({v,s:1}))];
+  let t=0,kg=0,q=0,sinP=0;
+  items.forEach(i=>{const st=i.price>0?i.qty*i.price:0,k=i.kg>0?i.qty*i.kg:0;t+=st;kg+=k;q+=i.qty;if(!(i.price>0))sinP++;
+    rows.push([{v:i.name},{v:area(i.id)},{v:i.qty},i.price>0?{v:i.price,s:2}:{v:'sin precio'},i.price>0?{v:+st.toFixed(2),s:2}:null,i.kg>0?{v:i.kg,s:4}:{v:'sin kilos'},i.kg>0?{v:+k.toFixed(2),s:4}:null])});
+  rows.push([{v:'TOTAL ('+items.length+' productos)',s:1},{v:'',s:1},{v:q,s:1},{v:'',s:1},{v:+t.toFixed(2),s:3},{v:'',s:1},{v:+kg.toFixed(2),s:5}]);
+  if(sinP)rows.push([{v:sinP+' producto'+(sinP===1?'':'s')+' sin precio (no suma'+(sinP===1?'':'n')+' en el total)'}]);
+  const blob=xlsxBlob(rows,[46,12,17,16,14,13,12]);
+  const name='Pedido_'+PROV+'_'+fecha.replace(/\D/g,'-')+'.xlsx';
+  const f=new File([blob],name,{type:blob.type});
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;document.body.appendChild(a);a.click();a.remove();
+  toast('Excel descargado');
+};
+$('oWa').onclick=()=>{if(!curItems().length){toast('El pedido está vacío');return}$('waBtn').click()};
 
 // ================= HISTORIAL =================
 function snapshot(status){
