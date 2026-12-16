@@ -514,6 +514,18 @@ const PRICE2 = {"REFRESCO BIG COLA 2L 1X6 UND":4.90,"SAL LAS MARIAS 1X25 KG":6.6
 BASE.forEach(p=>{if(PRICE2[p[0]]!==undefined)p[1]=PRICE2[p[0]]});
 // Productos repetidos que se quitaron (se queda el otro nombre)
 const REMOVED = ["DETERGENTE ULTREX MANZANA 600GRS 1X40"]; // repetido: el correcto es DETERGENTE ULTREX 500GRS 1X40
+// Repetidos con otro nombre (16/12/2026): se queda el nombre de la lista vieja (el verdadero) con el precio nuevo de Rovisan.
+// Si el repetido tenía cantidad en el pedido, se pasa al que queda. [nombre que se quita, nombre que queda, precio nuevo o null]
+const UNIR = [
+ ["LECHE DOBON 400gr","LECHE EN POLVO DO BON 400G 1X25",85.50],
+ ["AXION LAVAPLATOS 235g","LAVAPLATO AXION LIMON 235G 1X48",null],
+ ["HARINA PAMPA TODO USO 1Kg","HARINA DE TRIGO LA PAMPA 1X10UND",7.50],
+ ["SUN COLA 2 LITROS","THE SUN 2L NEGRO",4.80],
+ ["DESODORANTE SS SOBRE","DESODORANTE SPEED STICK 30G 1X6",7.56],
+ ["DESODORANTE LS SOBRE","DESODORANTE LADY SPEED 30G 1X6",7.20],
+ ["COMPOTA NATULAC 189G","COLADO MANZANA NATULAC 186G 1X24",17.52],
+ ["PANELA TRADICIONAL 200GR LAS LLAVES","JABON PANELA FLORAL LAS LLAVES 250GX36UD",38.28],
+ ["DESODORANTE CLINICAL MUJER","DESODORANTE LADY SPEED CLINICO 1X6",9.60]];
 
 // Kilos por bulto (harinas, pastas, azúcar, sal)
 const KG = {
@@ -532,11 +544,12 @@ Object.assign(KG,{"PASTA MARY VERMICELLI 1KG 1X12":12,"SAL ENSAL 1KG 1X26UND":26
  "AZUCAR EL GALAN 1KG 1X20":20,"AZUCAR MI ANGEL 1KG 1X24 UNIDADES":24,"HARINA PAN DE MAIZ 1X20KG":20,
  "MEZCLA DE HARINA DOÑA EMILIA 900G 1X20":18,"HARINA DE TRIGO ROBIN HOOD TODO USO 1X20":18,"HARINA MAIZ BLANCO MARY 1X20":20});
 
-const KEY='goa_compras_v1', VER=6, PROV='Rovisan';
+const KEY='goa_compras_v1', VER=7, PROV='Rovisan';
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
-const mk=(p,i)=>({id:'p'+i, name:p[0], price:FIX[p[0]]??p[1], kg:KG[p[0]]||0});
-let state = store.get(KEY) || {products:BASE.map(mk).filter(p=>!REMOVED.includes(p.name)), qty:{}, prov:'', tel:'', logo:null, deleted:[], v:VER};
+const num0=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isNaN(n)?0:n};
+const mk=(p,i)=>{const u=UNIR.find(x=>x[1]===p[0]&&x[2]!==null);return {id:'p'+i, name:p[0], price:FIX[p[0]]??(u?u[2]:p[1]), kg:KG[p[0]]||0}};
+let state = store.get(KEY) || {products:BASE.map(mk).filter(p=>!REMOVED.includes(p.name)&&!UNIR.some(u=>u[0]===p.name)), qty:{}, prov:'', tel:'', logo:null, deleted:[], v:VER};
 state.deleted=state.deleted||[];state.marks=state.marks||{};state.falt=state.falt||[];state.hist=state.hist||[];
 state.dests=state.dests||['Granos','Víveres','Charcutería','Refrescos','Limpieza','Otro'];
 const AREA_RULES=[
@@ -549,8 +562,17 @@ state.products.forEach(p=>{if(!p.area)p.area=guessArea(p.name)});
 state.products.forEach(p=>{if(!state.dests.includes(p.area))state.dests.push(p.area)});
 let areaF=null;
 const nkey=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
-BASE.forEach((p,i)=>{const id='p'+i;if(!REMOVED.includes(p[0])&&!state.products.some(x=>x.id===id||nkey(x.name)===nkey(p[0]))&&!state.deleted.includes(id))state.products.push(mk(p,i))});
+BASE.forEach((p,i)=>{const id='p'+i;if(!REMOVED.includes(p[0])&&!UNIR.some(u=>u[0]===p[0])&&!state.products.some(x=>x.id===id||nkey(x.name)===nkey(p[0]))&&!state.deleted.includes(id))state.products.push(mk(p,i))});
 {const rk=REMOVED.map(nkey);state.products=state.products.filter(p=>{if(rk.includes(nkey(p.name))){delete state.qty[p.id];if(!state.deleted.includes(p.id))state.deleted.push(p.id);return false}return true})}
+{const v0=state.v||1;
+ UNIR.forEach(([de,a,precio])=>{
+  const kd=nkey(de),ka=nkey(a),x=state.products.find(p=>nkey(p.name)===kd); let y=state.products.find(p=>nkey(p.name)===ka);
+  if(!y&&x){x.name=a;y=x}
+  else if(x&&y&&x!==y){
+   const qx=num0(state.qty[x.id]);if(qx>0){state.qty[y.id]=String(num0(state.qty[y.id])+qx);if(state.marks[x.id]&&!state.marks[y.id])state.marks[y.id]=state.marks[x.id]}
+   delete state.qty[x.id];delete state.marks[x.id];if(!state.deleted.includes(x.id))state.deleted.push(x.id);
+   state.products=state.products.filter(p=>p!==x)}
+  if(y&&v0<7&&precio!==null)y.price=precio});}
 // Productos enviados desde Mundo Famoso (Agregar / Editar → Mercabar o Variado)
 {const pk='goa_pend_mercabar',pend=store.get(pk)||[];if(pend.length){pend.forEach((x,i)=>{const ex=state.products.find(p=>nkey(p.name)===nkey(x.name));if(ex){if(x.price>0)ex.price=x.price}else state.products.push({id:'mf'+Date.now().toString(36)+i,name:x.name,price:x.price||0,kg:0,area:guessArea(x.name)})});store.set(pk,[]);store.set(KEY,state)}}
 if((state.v||1)<4)state.logo=null;
